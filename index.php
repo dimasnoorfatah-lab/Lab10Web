@@ -1,0 +1,41 @@
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>$secure]);
+    session_start();
+}
+require_once __DIR__.'/config.php';
+function url(string $route=''): string {
+    $base = BASE_URL !== '' ? rtrim(BASE_URL,'/') : rtrim(str_replace('\\','/',dirname($_SERVER['SCRIPT_NAME'] ?? '')),'/');
+    if ($base === '/' || $base === '.') $base='';
+    if (!PRETTY_URLS) {
+        $parts = explode('?', $route, 2);
+        $target = $base.'/index.php?route='.rawurlencode(ltrim($parts[0],'/'));
+        return isset($parts[1]) ? $target.'&'.$parts[1] : $target;
+    }
+    return $base.'/'.ltrim($route,'/');
+}
+function h($value): string { return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8'); }
+function csrf_token(): string { if(empty($_SESSION['csrf'])) $_SESSION['csrf']=bin2hex(random_bytes(32)); return $_SESSION['csrf']; }
+function csrf_check(): void { if($_SERVER['REQUEST_METHOD']==='POST' && !hash_equals($_SESSION['csrf'] ?? '',$_POST['csrf'] ?? '')) { http_response_code(400); exit('Token keamanan tidak valid. Muat ulang halaman.'); } }
+require_once __DIR__.'/class/Database.php'; require_once __DIR__.'/class/Form.php'; require_once __DIR__.'/class/Auth.php';
+$path=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH) ?: '/';
+$base=BASE_URL !== '' ? rtrim(BASE_URL,'/') : rtrim(str_replace('\\','/',dirname($_SERVER['SCRIPT_NAME'] ?? '')),'/');
+if($base && str_starts_with($path,$base)) $path=substr($path,strlen($base));
+$pathInfo=$_SERVER['PATH_INFO'] ?? '';
+$route=trim($_GET['route'] ?? ($pathInfo ?: $path),'/');
+if($route==='' || $route==='index.php') $route='artikel/index';
+$route=str_replace('index.php/','',$route);
+$routes=[
+ 'artikel/index'=>__DIR__.'/module/artikel/index.php','artikel/tambah'=>__DIR__.'/module/artikel/tambah.php',
+ 'artikel/ubah'=>__DIR__.'/module/artikel/ubah.php','artikel/hapus'=>__DIR__.'/module/artikel/hapus.php',
+ 'auth/register'=>__DIR__.'/module/auth/register.php','auth/login'=>__DIR__.'/module/auth/login.php',
+ 'auth/logout'=>__DIR__.'/module/auth/logout.php','dashboard/index'=>__DIR__.'/module/dashboard/index.php'
+];
+$protected=['dashboard/index','artikel/index','artikel/tambah','artikel/ubah','artikel/hapus'];
+if(in_array($route,$protected,true)) Auth::requireLogin();
+if($route==='auth/login' && Auth::check()) { header('Location: '.url('dashboard/index')); exit; }
+if(isset($routes[$route]) && in_array($route,['artikel/tambah','artikel/ubah','artikel/hapus'],true)) csrf_check();
+require __DIR__.'/template/header.php'; require __DIR__.'/template/sidebar.php';
+if(isset($routes[$route])) require $routes[$route]; else { http_response_code(404); echo '<section class="card"><h2>404 — Halaman tidak ditemukan</h2><p>Route tidak tersedia.</p></section>'; }
+require __DIR__.'/template/footer.php';
