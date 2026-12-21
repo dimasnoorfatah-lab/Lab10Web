@@ -1,7 +1,7 @@
 # Praktikum 12 — REST API, Fetch, dan Pengujian CRUD
 ---
-## Nama : Fadhil Syafiq Abdullah
-## NIM : 312510161
+## Nama : Dimas Noor Fatah
+## NIM : 312510203
 ## Kelas : I251B
 ## Mata Kuliah : Pemrograman Web
 
